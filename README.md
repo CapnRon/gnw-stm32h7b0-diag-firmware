@@ -220,18 +220,19 @@ instead of re-detecting from the device) and resumes from wherever it
 actually left off.
 
 **If that backup directory is gone, or the original attempt never got far
-enough to create it**, there's no way to recover the original stock
-firmware. The way out at that point is the direct, no-backup unlock path,
-which doesn't need to identify or back up anything first:
+enough to create it**, the direct, no-backup unlock path skips identifying
+or backing up anything first:
 
 ```bash
 gnwmanager unlock --no-backup
 ```
 
 This directly writes the RDP option-byte unlock sequence and erases the
-device -- there is no way back to stock firmware afterward, so only use it
-once you've accepted that (which, if the earlier attempt already left
-non-stock code running, was likely already the case). After it completes
+device. It won't leave you with your own personal backup of this specific
+console's firmware, but stock Mario/Zelda firmware dumps are common and
+readily available in the Game & Watch modding community if you want to
+restore stock firmware later -- there isn't anything unique to this
+particular unit that only its own backup could recover. After it completes
 and you power-cycle, flash this diagnostic firmware normally (see
 [Flashing tools](#flashing-tools) above).
 
