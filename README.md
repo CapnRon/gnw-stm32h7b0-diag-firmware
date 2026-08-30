@@ -54,15 +54,53 @@ Some buttons share one logical input. `TIME` and `SELECT` share one bit.
 `GAME` and `START` share one bit. This is normal. The original firmware
 design uses this so the same code works on both the Mario and Zelda models.
 
+## Prerequisites
+
+1. **Clone with submodules.** This repo depends on two git submodules
+   (`retro-go-stm32` and `LCD-Game-Emulator`). If you already cloned without
+   `--recursive`, the build fails with an error like
+   `No rule to make target 'build/core/miniz.o'` -- that file lives inside
+   the `retro-go-stm32` submodule, which is empty until you initialize it:
+
+   ```bash
+   git clone --recursive https://github.com/CapnRon/gnw-stm32h7b0-diag-firmware.git
+   # or, if you already cloned without --recursive:
+   git submodule update --init --recursive
+   ```
+
+2. **ARM GCC toolchain**, version 10 or newer (`arm-none-eabi-gcc`). The
+   build checks the version and refuses to proceed on anything older.
+
+   ```bash
+   apt-get install gcc-arm-none-eabi
+   arm-none-eabi-gcc --version   # confirm it reports 10.x or higher
+   ```
+
+   If your distro only ships an older version, install a newer one from
+   [ARM's own GNU toolchain releases](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads)
+   instead, and point the build at it with `GCC_PATH=/path/to/toolchain/bin`
+   (see the `make help` output for every override variable).
+
+3. **Python 3** and this repo's Python dependencies (used by the build's
+   ROM/asset-checking scripts):
+
+   ```bash
+   pip install -r requirements.txt
+   ```
+
 ## Building
 
-Same build process as the upstream project. See
-[Prerequisites](#prerequisites) below for the ARM GCC toolchain and Python
-dependencies. From the repo root:
+From the repo root, after the prerequisites above are done:
 
 ```bash
 make -j8 GNW_TARGET=zelda EXTFLASH_SIZE_MB=64
 ```
+
+`GNW_TARGET` must be `zelda` or `mario` (default `mario` if omitted).
+`EXTFLASH_SIZE_MB` should match the external flash actually installed on
+your board (this diagnostic firmware itself is small; this setting mainly
+affects how much space the build system assumes is available for the asset
+blob below). Run `make help` for the full list of build variables.
 
 The sound and image assets are not stored in this repo. Build your own
 asset blob from your own audio and image files with the script in
