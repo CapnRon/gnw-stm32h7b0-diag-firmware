@@ -26,27 +26,47 @@ Use this firmware to check these things after a repair:
 ## What the firmware shows on screen
 
 - A smooth scrolling color-bar pattern fills most of the screen.
-- A status panel at the bottom shows all ten buttons. A button lights up
-  green when you press it.
-- A status readout in the top-right corner shows:
-  - Volume level (0-9). Press **PAUSE** to cycle through volume levels.
-  - Battery percentage and charge state.
-  - Option-byte status. `OPT:OK` means the option bytes were already correct.
-    `OPT:FIXED` means the firmware corrected them on this boot.
+- A status panel at the bottom shows all ten buttons, each as a labeled box.
+  A box turns green when you press that button, dark gray when released.
+- A status readout in the top-right corner (three stacked lines).
 - A bouncing image moves around the color-bar area, like an old Amiga demo.
   Use this to check the LCD refresh and framebuffer at a glance.
 
-## Sound test
+### Button panel legend
 
-Press any button to play a short sound effect. The firmware picks one at
-random from a small built-in set. This checks the SAI audio peripheral and
-speaker.
+Each box in the bottom panel is labeled with one of these abbreviations:
 
-## Power off
+| On-screen label | Button      |
+|------------------|-------------|
+| `LEFT`           | D-pad Left  |
+| `UP`             | D-pad Up    |
+| `RIGHT`          | D-pad Right |
+| `DOWN`           | D-pad Down  |
+| `A`              | A           |
+| `B`              | B           |
+| `TM/SEL`         | TIME / SELECT (shared input -- see [Known hardware note](#known-hardware-note)) |
+| `GM/STR`         | GAME / START (shared input -- see [Known hardware note](#known-hardware-note)) |
+| `PAUSE`          | PAUSE (also cycles volume, see below) |
+| `POWER`          | POWER (also powers off on a 5s hold, see below) |
 
-Hold **POWER** for 5 seconds to power off the device. This checks that
-STANDBY mode and the power-button wakeup path both work. Press **POWER**
-again to turn the device back on.
+### OSD status readout legend
+
+Top-right corner, one line each, white text on black unless noted:
+
+| Line | Format | Meaning |
+|------|--------|---------|
+| 1 | `VOL:n/9` | Current volume level, 0-9 |
+| 2 | `p% STATE` | Battery percentage, then charge state: `CHG` (charging), `DISC` (discharging), `FULL` (fully charged), `NOBAT` (no battery detected) |
+| 3 | `OPT:OK` (green) / `OPT:FIXED` (yellow) | Option-byte check result for this boot -- `OPT:OK` means they were already correct, `OPT:FIXED` means the firmware corrected them just now |
+
+## Key presses
+
+| Action | How |
+|--------|-----|
+| **Play a sound** | Press any of the 10 buttons. The firmware picks one sound effect at random from a small built-in set on every new button press. Checks the SAI audio peripheral and speaker. |
+| **Change volume** | Press **PAUSE**. Each press advances one step through the volume table (`VOL:0/9` up to `VOL:9/9`), then wraps back to `VOL:0/9` on the next press after max -- it only cycles forward, there is no separate volume-down button. Play a sound right after to hear the new level. |
+| **Power off** | Hold **POWER** down continuously for 5 seconds. This checks STANDBY mode and the power-button wakeup path. |
+| **Power back on** | Press **POWER** again after powering off. |
 
 ## Known hardware note
 
