@@ -150,6 +150,91 @@ gnwmanager flash --location ext --file assets/assets.bin
 See [`assets/README.md`](assets/README.md) for full asset-build and flashing
 details.
 
+## Troubleshooting
+
+### `gnwmanager flash --location bank1 ...` fails with "OpenOCD lost contact with the target"
+
+```
+Error communicating with device (OpenOCD lost contact with the target while
+reading 0x24025D6C. The CPU likely entered low-power/standby and could not
+be halted -- try releasing the Game & Watch power button at the same time as
+running this command.). Is it ON and connected?
+```
+
+This message is generic -- `gnwmanager` prints it any time an OpenOCD memory
+read comes back empty, regardless of the actual cause, so the specific
+address in the message isn't meaningful on its own. Before assuming it's a
+power/standby timing issue (the message's own suggestion), check the more
+likely cause first:
+
+**Check whether the device is actually unlocked.** Run `gnwmanager info` and
+look at the `Locked?:` line. If it says `LOCKED`, a stock (factory) console's
+read-out protection (RDP) is still active, and the chip's flash controller
+will reject internal-flash writes -- this can surface as the same
+"lost contact" error above instead of a clean protection error. `bank1`
+writes will keep failing until the device is actually unlocked, no matter
+how the power button is held. Writes to `ext` (external flash) are not
+blocked by RDP, so if `ext` flashes fine while `bank1` fails, this is the
+first thing to check, not a red herring.
+
+If `gnwmanager info` really does say `UNLOCKED` and this still happens, then
+it's worth trying the power-button suggestion in the error message, and
+checking the debug probe's cable/connection -- `bank1` writes take longer
+and do more read/verify cycles than `ext` writes, so a marginal SWD
+connection is more likely to show up there first.
+
+### `gnwmanager unlock` fails with `gnwmanager.cli.devices.AutodetectError`
+
+```
+File ".../gnwmanager/cli/_unlock.py", line 111, in unlock
+    device = DeviceModel.autodetect(gnw)
+File ".../gnwmanager/cli/devices.py", line 126, in autodetect
+    raise AutodetectError
+gnwmanager.cli.devices.AutodetectError
+```
+
+`gnwmanager unlock` (without an existing backup) tries to identify the
+console model by reading a small chunk of ITCM RAM and comparing its hash
+against known stock Mario/Zelda firmware. This error means neither matched
+-- the device isn't currently running firmware `gnwmanager` recognizes as
+stock.
+
+The most common way to land here: an **earlier unlock attempt got partway
+through** (e.g. it successfully flashed the unlock payload to external flash
+and rebooted into it) and then failed at a later step. The device is now
+running that payload instead of stock firmware, so every subsequent
+`gnwmanager unlock` attempt hits this same autodetect failure, even though
+the original console genuinely was a normal stock unit.
+
+**If you still have the original attempt's backup directory** (the
+timestamped `backups-YYYY-MM-DD-HH-MM-SS/` folder printed when `unlock`
+first ran, or wherever `--backup-dir` pointed), point at it again:
+
+```bash
+gnwmanager unlock --backup-dir=<that folder>
+```
+
+This skips re-reading anything it already saved (it validates existing
+`itcm_backup_*.bin`/`flash_backup_*.bin`/`internal_flash_backup_*.bin` files
+instead of re-detecting from the device) and resumes from wherever it
+actually left off.
+
+**If that backup directory is gone, or the original attempt never got far
+enough to create it**, there's no way to recover the original stock
+firmware. The way out at that point is the direct, no-backup unlock path,
+which doesn't need to identify or back up anything first:
+
+```bash
+gnwmanager unlock --no-backup
+```
+
+This directly writes the RDP option-byte unlock sequence and erases the
+device -- there is no way back to stock firmware afterward, so only use it
+once you've accepted that (which, if the earlier attempt already left
+non-stock code running, was likely already the case). After it completes
+and you power-cycle, flash this diagnostic firmware normally (see
+[Flashing tools](#flashing-tools) above).
+
 ## Credits
 
 This firmware is a fork of
