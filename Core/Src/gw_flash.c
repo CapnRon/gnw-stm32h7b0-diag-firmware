@@ -44,11 +44,12 @@
     .init_fn     = (_init_fn),                                                                                   \
 }
 
-#define JEDEC_CONFIG_DEF(_x0, _x1, _x2, _name, _config) \
-{                                                       \
-    .jedec_id.u32 = JEDEC_ID((_x0), (_x1), (_x2)),      \
-    .name         = (_name),                            \
-    .config       = (_config),                          \
+#define JEDEC_CONFIG_DEF(_x0, _x1, _x2, _name, _config, _size_bytes) \
+{                                                                    \
+    .jedec_id.u32 = JEDEC_ID((_x0), (_x1), (_x2)),                  \
+    .name         = (_name),                                        \
+    .config       = (_config),                                      \
+    .size_bytes   = (_size_bytes),                                  \
 }
 
 // Generic Status Register (SR) bits
@@ -171,6 +172,7 @@ typedef struct {
     jedec_id_t            jedec_id;
     const char           *name;
     const flash_config_t *config;
+    uint32_t               size_bytes; // Total chip capacity, from the datasheet (not derived from the RDID capacity byte -- vendors don't follow one consistent formula for it).
 } jedec_config_t;
 
 const flash_cmd_t cmds_spi_24b[CMD_COUNT] = {
@@ -331,38 +333,40 @@ const flash_config_t config_quad_24b_issi = FLASH_CONFIG_DEF(cmds_quad_24b_issi,
 const flash_config_t config_quad_24b_wb   = FLASH_CONFIG_DEF(cmds_quad_24b_wb,   0x01000,  0x8000, 0x10000, 0,   true, init_winbond);
 const flash_config_t config_quad_32b_wb   = FLASH_CONFIG_DEF(cmds_quad_32b_wb,   0x01000, 0x10000,       0, 0,   true, init_winbond);
 
+#define MB (1024UL * 1024UL)
+
 const jedec_config_t jedec_map[] = {
 #if (EXTFLASH_FORCE_SPI == 0)
     // MX 24 bit address
-    JEDEC_CONFIG_DEF(0xC2, 0x25, 0x34, "MX25U8035F",  &config_quad_24b_mx),   // Stock 1MB (Mario)
-    JEDEC_CONFIG_DEF(0xC2, 0x25, 0x36, "MX25U3232F",  &config_quad_24b_mx),   // Stock 4MB (Zelda)
-    JEDEC_CONFIG_DEF(0xC2, 0x25, 0x37, "MX25U6432F",  &config_quad_24b_mx),   // 8MB
-    JEDEC_CONFIG_DEF(0xC2, 0x25, 0x38, "MX25U1283xF", &config_quad_24b_mx),   // 16MB MX25U12832F, MX25U12835F
+    JEDEC_CONFIG_DEF(0xC2, 0x25, 0x34, "MX25U8035F",  &config_quad_24b_mx,   1 * MB),   // Stock 1MB (Mario)
+    JEDEC_CONFIG_DEF(0xC2, 0x25, 0x36, "MX25U3232F",  &config_quad_24b_mx,   4 * MB),   // Stock 4MB (Zelda)
+    JEDEC_CONFIG_DEF(0xC2, 0x25, 0x37, "MX25U6432F",  &config_quad_24b_mx,   8 * MB),   // 8MB
+    JEDEC_CONFIG_DEF(0xC2, 0x25, 0x38, "MX25U1283xF", &config_quad_24b_mx,  16 * MB),   // 16MB MX25U12832F, MX25U12835F
 
     // MX 32 bit address
-    JEDEC_CONFIG_DEF(0xC2, 0x25, 0x39, "MX25U25635F",    &config_quad_32b_mx),   // 32 MB
-    JEDEC_CONFIG_DEF(0xC2, 0x25, 0x3A, "MX25U51245G",    &config_quad_32b_mx),   // 64 MB
-    JEDEC_CONFIG_DEF(0xC2, 0x24, 0x3A, "MX25U51245G",    &config_quad_32b_mx),   // 64 MB variant of unknown cause supplied by DigiKey (not listed in datasheet)	
-    JEDEC_CONFIG_DEF(0xC2, 0x95, 0x3A, "MX25U51245G-54", &config_quad_32b_mx54), // 64 MB
-    JEDEC_CONFIG_DEF(0xC2, 0x25, 0x3B, "MX66U1G45G",     &config_quad_32b_mx),   // 128 MB
-    JEDEC_CONFIG_DEF(0xC2, 0x25, 0x3C, "MX66U2G45G",     &config_quad_32b_mx),   // 256 MB
+    JEDEC_CONFIG_DEF(0xC2, 0x25, 0x39, "MX25U25635F",    &config_quad_32b_mx,    32 * MB), // 32 MB
+    JEDEC_CONFIG_DEF(0xC2, 0x25, 0x3A, "MX25U51245G",    &config_quad_32b_mx,    64 * MB), // 64 MB
+    JEDEC_CONFIG_DEF(0xC2, 0x24, 0x3A, "MX25U51245G",    &config_quad_32b_mx,    64 * MB), // 64 MB variant of unknown cause supplied by DigiKey (not listed in datasheet)
+    JEDEC_CONFIG_DEF(0xC2, 0x95, 0x3A, "MX25U51245G-54", &config_quad_32b_mx54,  64 * MB), // 64 MB
+    JEDEC_CONFIG_DEF(0xC2, 0x25, 0x3B, "MX66U1G45G",     &config_quad_32b_mx,   128 * MB), // 128 MB
+    JEDEC_CONFIG_DEF(0xC2, 0x25, 0x3C, "MX66U2G45G",     &config_quad_32b_mx,   256 * MB), // 256 MB
 
     // Cypress/Infineon 32 bit address
     // These chips only have 64kB erase size which won't work well with the rest of the code.
-    JEDEC_CONFIG_DEF(0x01, 0x02, 0x20, "S25FS512S",   &config_quad_32b_s), // 64 MB
-    JEDEC_CONFIG_DEF(0x34, 0x2B, 0x1A, "S25FS512S",   &config_quad_32b_s), // 64 MB
+    JEDEC_CONFIG_DEF(0x01, 0x02, 0x20, "S25FS512S",   &config_quad_32b_s, 64 * MB), // 64 MB
+    JEDEC_CONFIG_DEF(0x34, 0x2B, 0x1A, "S25FS512S",   &config_quad_32b_s, 64 * MB), // 64 MB
 
     // ISSI 24 bit *untested*
     // TODO: Test and uncomment when it's confirmed they work well.
-    JEDEC_CONFIG_DEF(0x9D, 0x70, 0x18, "IS25WP128F",  &config_quad_24b_issi), // 16MB
+    JEDEC_CONFIG_DEF(0x9D, 0x70, 0x18, "IS25WP128F",  &config_quad_24b_issi, 16 * MB), // 16MB
 
 	// Winbond 24 bit address
-    JEDEC_CONFIG_DEF(0xEF, 0x60, 0x18, "W25Q128JW-Q/N", &config_quad_24b_wb), // 16MB, tested with W25Q128JWSIQ
-    JEDEC_CONFIG_DEF(0xEF, 0x80, 0x18, "W25Q128JW-M",   &config_quad_24b_wb), // 16MB
+    JEDEC_CONFIG_DEF(0xEF, 0x60, 0x18, "W25Q128JW-Q/N", &config_quad_24b_wb, 16 * MB), // 16MB, tested with W25Q128JWSIQ
+    JEDEC_CONFIG_DEF(0xEF, 0x80, 0x18, "W25Q128JW-M",   &config_quad_24b_wb, 16 * MB), // 16MB
 
 	// Winbond 32 bit address
-    JEDEC_CONFIG_DEF(0xEF, 0x60, 0x20, "W25Q512NW-Q/N", &config_quad_32b_wb), // 64MB
-    JEDEC_CONFIG_DEF(0xEF, 0x80, 0x20, "W25Q512NW-M",   &config_quad_32b_wb), // 64MB, tested with W25Q512NWEIM
+    JEDEC_CONFIG_DEF(0xEF, 0x60, 0x20, "W25Q512NW-Q/N", &config_quad_32b_wb, 64 * MB), // 64MB
+    JEDEC_CONFIG_DEF(0xEF, 0x80, 0x20, "W25Q512NW-M",   &config_quad_32b_wb, 64 * MB), // 64MB, tested with W25Q512NWEIM
 
 #endif
 };
@@ -373,6 +377,7 @@ static struct {
     jedec_id_t            jedec_id;
     const flash_config_t *config;
     const char           *name;
+    uint32_t               size_bytes; // 0 until a jedec_map match sets it; stays 0 for unrecognized chips.
     bool                  mem_mapped_enabled;
 } flash = {
     .config = &config_spi_24b, // Default config to use to probe status etc.
@@ -817,6 +822,11 @@ uint32_t OSPI_GetSmallestEraseSize(void)
     return flash.config->erase_sizes[0];
 }
 
+uint32_t OSPI_GetFlashSize(void)
+{
+    return flash.size_bytes;
+}
+
 void OSPI_Init(OSPI_HandleTypeDef *hospi)
 {
     uint8_t status;
@@ -848,7 +858,8 @@ void OSPI_Init(OSPI_HandleTypeDef *hospi)
         if ((flash.jedec_id.u32 & 0xffffff) == (jedec_map[i].jedec_id.u32 & 0xffffff)) {
             flash.config = jedec_map[i].config;
             flash.name = jedec_map[i].name;
-            DBG("Found config: %s\n", flash.name);
+            flash.size_bytes = jedec_map[i].size_bytes;
+            DBG("Found config: %s (%lu bytes)\n", flash.name, (unsigned long)flash.size_bytes);
             break;
         }
     }

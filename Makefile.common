@@ -271,6 +271,7 @@ C_DEFS +=  \
 -DEXTFLASH_FORCE_SPI=$(EXTFLASH_FORCE_SPI) \
 -DUSE_HAL_DRIVER \
 -DSTM32H7B0xx \
+-DDUAL_BANK \
 -DIS_LITTLE_ENDIAN \
 -DMINIZ_NO_MALLOC \
 -DMINIZ_NO_ZLIB_APIS \
@@ -688,6 +689,23 @@ help:
 $(SDK_DIR)/%:
 	$(V)$(ECHO) [ WGET ] $(notdir $@)
 	$(V)wget -q $(SDK_URL)/$(SDK_VERSION)/$@ -P $(dir $@)
+
+# Nintendo's actual STM32H7B0VBTx die (idcode 0x10016480) has a genuine,
+# larger, dual-bank flash (256KB/bank) that ST's public "value line"
+# datasheet -- and this CMSIS header, which only documents that catalog
+# part -- don't disclose. Same discrepancy the patched openocd-git build
+# already works around, see:
+# /root/ubuntu-openocd-git-builder/0001-Extend-bank1-and-enable-bank2-of-STM32H7B0VBTx.patch
+# As shipped, FLASH_END (0x0801FFFF) reflects only the documented 128KB
+# single-bank part, which makes HAL_FLASH_Program()'s address-based bank2
+# detection (IS_FLASH_PROGRAM_ADDRESS_BANK2, in stm32h7xx_hal_flash.h)
+# always false -- not just a disabled assert, real control flow -- so
+# programming any bank2 address silently returns HAL_ERROR instead of
+# writing. Patch it to the real end of bank2 right after the header lands.
+Drivers/CMSIS/Device/ST/STM32H7xx/Include/stm32h7b0xx.h: Makefile.common
+	$(V)$(ECHO) [ WGET ] $(notdir $@)
+	$(V)wget -q $(SDK_URL)/$(SDK_VERSION)/$@ -P $(dir $@)
+	$(V)sed -i '/define FLASH_END/ s/0x0801FFFFUL/0x0813FFFFUL/' $@
 
 .PHONY: download_sdk
 download_sdk: $(SDK_HEADERS) $(SDK_C_SOURCES) $(SDK_ASM_SOURCES)

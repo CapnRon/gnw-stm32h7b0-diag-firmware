@@ -30,6 +30,11 @@ void OSPI_ReadCR(uint8_t dest[1]);
 const char* OSPI_GetFlashName(void);
 uint32_t OSPI_GetSmallestEraseSize(void);
 
+// Total chip capacity in bytes, from the jedec_map entry matched during
+// OSPI_Init(). Returns 0 if the JEDEC ID wasn't found in jedec_map (unknown
+// chip -- capacity can't be trusted, don't loop a destructive test over it).
+uint32_t OSPI_GetFlashSize(void);
+
 void OSPI_Init(OSPI_HandleTypeDef *hospi);
 
 #endif

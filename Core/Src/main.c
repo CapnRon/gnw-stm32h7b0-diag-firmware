@@ -29,6 +29,7 @@
 #include "gw_linker.h"
 #include "githash.h"
 #include "flashapp.h"
+#include "flash_march_test.h"
 
 #include "odroid_colors.h"
 #include "odroid_system.h"
@@ -646,6 +647,14 @@ int main(void)
     /* Battery/charge status: CHG pin auto-refreshes via EXTI, but PGOOD is
      * only sampled once here -- re-poll it periodically below. */
     bq24072_init();
+
+    /* flash-test branch: destructive march test of bank2, bank1's unused
+     * tail, and the whole external chip. Must run before anything below
+     * that could rely on external flash content -- this build carries no
+     * assets there, and this wipes it. Blocks (with its own screen) until
+     * the results page is dismissed, then falls through into the normal
+     * diagnostic loop below. */
+    flash_march_test_run();
 
     const uint16_t diag_colors[8] = {
       0xFFFF, /* white */
