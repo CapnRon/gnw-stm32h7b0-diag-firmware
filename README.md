@@ -7,6 +7,12 @@ same firmware should also work on the Mario edition (STM32H7A3). Use it to
 check hardware health after a repair. It is a fork of
 [kbeckmann/game-and-watch-retro-go](https://github.com/kbeckmann/game-and-watch-retro-go).
 
+> **This branch (`flash-test`) adds a destructive flash march test that runs
+> on every boot, before anything else.** It permanently erases internal
+> flash bank2, the unused tail of bank1, and the *entire* external
+> QSPI/OSPI chip. See [Flash march test](#flash-march-test-this-branch)
+> below before flashing it to a console with data you care about.
+
 ## Why this firmware exists
 
 A previous tool corrupted the STM32H7B0 option bytes on this board. The
@@ -73,6 +79,114 @@ Top-right corner, one line each, white text on black unless noted:
 Some buttons share one logical input. `TIME` and `SELECT` share one bit.
 `GAME` and `START` share one bit. This is normal. The original firmware
 design uses this so the same code works on both the Mario and Zelda models.
+
+## Flash march test (this branch)
+
+On top of everything above, this branch runs a destructive march-style
+test of every flash region *not* holding this firmware's own code, right
+after boot, before the interactive screen appears:
+
+- The unused sectors of internal flash **bank1**, beyond this firmware's
+  own image (it's small -- well under bank1's real capacity, see below).
+- All of internal flash **bank2**. This part's bank2 isn't in ST's public
+  datasheet at all -- see the "Nintendo's real flash geometry" note below.
+- The **entire external QSPI/OSPI NOR chip**, detected via JEDEC ID.
+
+Each region gets erased, then run through several erase+program+verify
+passes (erase-check, checkerboard + bit-complement, address-in-data),
+each verified both ascending and descending, then left erased. Progress
+and a paged failure-address report (LEFT/RIGHT to page, A to continue)
+show on the LCD; every failure is also logged via `printf` into `logbuf`.
+After the report, it falls through into the normal diagnostics described
+above.
+
+**This build carries no assets in external flash on purpose** -- there is
+nothing there to lose, which is what makes wiping the whole chip safe to
+do unconditionally on every boot. Do not flash this build to a console
+where you want to keep whatever's currently in external flash (a save
+file, a stock firmware backup living there, etc.) -- back it up first
+with `gnwmanager dump --location ext --file backup.bin`, or use the
+`main` branch instead.
+
+### Nintendo's real flash geometry
+
+ST's public "value line" datasheet for the STM32H7B0 documents a single
+128KB flash bank. Nintendo's actual die (idcode `0x10016480`) is
+genuinely dual-bank, **256KB per bank**, with the second bank entirely
+undocumented by ST. This is independently verified by the patched
+openocd-git build already referenced in this repo's flashing
+instructions below -- see its
+`0001-Extend-bank1-and-enable-bank2-of-STM32H7B0VBTx.patch`, titled
+exactly that: *"Extend bank1 and enable bank2."* `Makefile.common`
+patches the fetched CMSIS header's `FLASH_END` to match, so
+`HAL_FLASH_Program`'s address-based bank2 detection actually works
+instead of silently rejecting every bank2 write.
+
+### Building
+
+Same as [Building](#building) above -- no extra flags needed:
+
+```bash
+make -j8 GNW_TARGET=zelda EXTFLASH_SIZE_MB=64
+```
+
+### Flashing this build
+
+Flash **bank1 only**. Do not flash anything to `ext` -- the march test
+erases it on first boot regardless, so there is nothing to gain by
+writing assets there first, only time lost.
+
+```bash
+gnwmanager flash --location bank1 --file build/gw_retro_go_intflash.bin
+```
+
+**If this fails with `Unexpected response from debug probe. BAD_SEGFAULT`,**
+this is a known bug in `gnwmanager`'s own internal-flash write path (seen
+on pip `gnwmanager` 0.22.1), unrelated to this branch's changes. Work
+around it by writing bank1 directly with a patched OpenOCD build instead
+of going through `gnwmanager`:
+
+1. Build patched OpenOCD from
+   [kbeckmann/ubuntu-openocd-git-builder](https://github.com/kbeckmann/ubuntu-openocd-git-builder)
+   (its `0001-Extend-bank1-and-enable-bank2-of-STM32H7B0VBTx.patch` is the
+   same one referenced above -- this is what makes OpenOCD itself aware
+   of the real 256KB dual-bank layout, independent of anything in this
+   repo). Installs to `/opt/openocd-git/bin/openocd` by default.
+
+2. Program bank1 directly, bypassing `gnwmanager`'s flashing code path
+   entirely:
+
+   ```bash
+   /opt/openocd-git/bin/openocd \
+     -c "adapter speed 4000" \
+     -c "source [find interface/stlink.cfg]" \
+     -c "source [find target/stm32h7x.cfg]" \
+     -c "init" \
+     -c "reset halt" \
+     -c "program build/gw_retro_go_intflash.bin 0x08000000 verify reset exit"
+   ```
+
+   Swap `interface/stlink.cfg` for `interface/jlink.cfg` or
+   `interface/cmsis-dap.cfg` if you're not using an ST-Link probe (see
+   `gnwmanager`'s own
+   [`openocd_backend.py`](https://github.com/BrianPugh/gnwmanager/blob/main/gnwmanager/ocdbackend/openocd_backend.py)
+   for the exact per-probe args it uses, if you need to match them).
+   A successful run ends with `** Verify Started **` / `** Verified OK **`
+   and `Info : Bank (0) size is 256 kb, base address is 0x08000000` --
+   that `256 kb` is OpenOCD's patched driver confirming the real bank
+   size against the live chip, not the documented 128KB.
+
+3. The board reboots into the new firmware immediately after
+   `reset exit`, and the march test starts right away. Expect the
+   external-flash pass alone to take on the order of an hour or more on
+   a large chip (tens of thousands of erase/program/verify cycles at
+   NOR speeds) -- this is normal, not a hang. If you have SWD access
+   handy and want to check progress without disturbing the running
+   test, `logbuf` is a 4KB ring buffer at a fixed RAM address (find it
+   with `arm-none-eabi-nm build/gw_retro_go.elf | grep ' logbuf$'`) that
+   captures every `printf`, including a running account of which region
+   and address is currently under test; reading it over SWD does not
+   require halting the core.
 
 ## Prerequisites
 
